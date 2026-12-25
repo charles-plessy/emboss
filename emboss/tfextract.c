@@ -44,7 +44,7 @@ int main(int argc, char **argv)
     AjPStr acc;
     AjPStr id;
     AjPStr bf;
-    AjPStr pattern;
+    AjPStr pattern = NULL;
     AjPStr pfname;
     AjPList sqlist  = NULL;
     AjPStr  patline = NULL;
@@ -113,7 +113,7 @@ int main(int argc, char **argv)
 	if(ajStrPrefixC(line,"BF"))
 	{
 	    p = strpbrk(p," \t\n");
-	    while(*p && *p==' ')
+	    while(p && *p==' ')
 		++p;
 	    ajStrAssignC(&bf,p);
 	}
@@ -156,7 +156,8 @@ int main(int argc, char **argv)
                     fullseq = ajTrue;
                 }
 
-                ajReadlineTrim(inf,&line);
+                if(!ajReadlineTrim(inf,&line))
+                    break;
             }
             
             if(!fullseq)

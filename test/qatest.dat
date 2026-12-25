@@ -20714,6 +20714,29 @@ FI tfother
 FZ = 0
 //
 
+##
+## the file ends within a sequence (dna.embl is not a TRANSFAC file)
+##
+ID tfextract-nosites
+AP tfextract
+PP EMBOSS_DATA=./
+PP export EMBOSS_DATA
+CL ../../data/dna.embl -auto
+FI stderr
+FP 1 /^Error: Unterminated sequence line for AC = /
+FP 0 /Died: /
+FI tffungi
+FZ = 0
+FI tfinsect
+FZ = 0
+FI tfvertebrate
+FZ = 0
+FI tfplant
+FZ = 0
+FI tfother
+FZ = 0
+//
+
 ID tfm-ex
 AP tfm
 CC wossname documentation subject to updates - will break file size test
