@@ -20410,6 +20410,7 @@ FI stderr
 FC = 0
 FI 1.ncbi
 FC = 41
+FP 1 /^9606\t\|\t9605\t\|\tspecies\t\|\tHS\t\|\t5\t\|\t1\t\|\t1\t\|\t1\t\|\t2\t\|\t1\t\|\t1\t\|\t0\t\|\n/
 //
 
 ##
