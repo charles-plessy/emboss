@@ -631,7 +631,8 @@ static AjBool urlinRead(AjPUrlin urlin, AjPUrl url)
 
     if(!urlin->Resource)
     {
-        if(!(*urlaccess->Access)(urlin))
+        /* a file name has no access method */
+        if(!urlaccess || !(*urlaccess->Access)(urlin))
             return ajFalse;
     }
 

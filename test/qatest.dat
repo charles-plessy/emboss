@@ -21192,6 +21192,17 @@ FC = 1
 FP 1 /^http:\/\/www\.pseudomonas\.com\/getAnnotation\.do\?locusID\=PA3363        Locus ID \(PseudoCAP\): PA3363\n/
 //
 
+##
+## a file name instead of a database entry
+##
+ID urlget-fail
+AP urlget
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: urlget terminated: Bad value for '-url'/
+//
+
 ID union-ex
 UC The file 'cds.list' contains a list of the regions making up the coding sequence of 'embl:x65923':
 AP union
