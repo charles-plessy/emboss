@@ -20234,6 +20234,22 @@ FZ = 6120
 FP /aaaagtgagaggtcagactccta/
 //
 
+##
+## several sequences: the sequence output is closed after the last one
+##
+ID sirna-multi
+AP sirna
+CL ../../data/tropomyosin.fasta -auto
+FI stderr
+FC = 0
+FI bf056441.sirna
+FP 13 /^# HitCount: /
+FP /^# Reported_sequences: 13\n/
+FP /^# Reported_hitcount: 1853\n/
+FI bf056441.fasta
+FP 1853 /^>/
+//
+
 ID sizeseq-ex
 AP sizeseq
 CL -osformat swiss
