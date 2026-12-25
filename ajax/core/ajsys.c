@@ -551,7 +551,10 @@ AjBool ajSysFileWhich(AjPStr *Pfilename)
     if(!ajNamGetValueS(*Pfilename, &sysTname))
         ajStrAssignS(&sysTname, *Pfilename);
 
-    if(ajFilenameExistsExec(sysTname))
+    /* a name with no directory is looked for in PATH only: */
+    /* a file of that name in the current directory is not run */
+
+    if(ajStrFindAnyC(sysTname, "/\\") >= 0 && ajFilenameExistsExec(sysTname))
     {
         ajStrAssignS(Pfilename,sysTname);
         ajStrDelStatic(&sysTname);
