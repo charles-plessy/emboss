@@ -1,0 +1,91 @@
+application: emmafft [
+  documentation: "Multiple sequence alignment (MAFFT wrapper)"
+  groups: "Alignment:Multiple"
+  gui: "yes"
+  batch: "yes"
+  cpu: "medium"
+  external: "mafft MAFFT version 7.
+		   See: https://mafft.cbrc.jp/alignment/software/"
+    relations: "EDAM_topic:0182 Sequence alignment"
+    relations: "EDAM_operation:0499 Multiple sequence alignment construction
+                (phylogenetic tree-based)"
+]
+
+section: input [
+  information: "Input section"
+  type: "page"
+]
+
+  seqall: sequence [
+    parameter: "Y"
+    type: "any"
+    relations: "EDAM_data:0849 Sequence record"
+  ]
+
+endsection: input
+
+section: additional [
+  information: "Additional section"
+  type: "page"
+]
+
+  list: method [
+    additional: "Y"
+    default: "auto"
+    minimum: "1"
+    maximum: "1"
+    header: "Alignment strategies"
+    values: "auto:Chosen by MAFFT from the number and length of the
+             sequences; fftns1:FFT-NS-1, progressive with one guide tree;
+             fftns2:FFT-NS-2, progressive with a rebuilt guide tree;
+             fftnsi:FFT-NS-i, iterative refinement in two cycles;
+             linsi:L-INS-i, iterative refinement with local pairwise
+             alignments; ginsi:G-INS-i, iterative refinement with global
+             pairwise alignments; einsi:E-INS-i, iterative refinement
+             with local pairwise alignments and a generalized affine
+             gap cost"
+    delimiter: ";"
+    codedelimiter: ":"
+    information: "Alignment strategy"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  boolean: reorder [
+    additional: "Y"
+    default: "N"
+    information: "Write the sequences in the order chosen by MAFFT
+                  instead of the input order"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  integer: threads [
+    additional: "Y"
+    default: "1"
+    minimum: "0"
+    information: "Number of threads (0: chosen by MAFFT)"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  boolean: progress [
+    additional: "Y"
+    default: "N"
+    information: "Show the progress messages of MAFFT"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+endsection: additional
+
+section: output [
+  information: "Output section"
+  type: "page"
+]
+
+  seqoutset: outseq [
+    parameter: "Y"
+    type: "gapany"
+    extension: "aln"
+    aligned: "Y"
+    relations: "EDAM_data:0849 Sequence record"
+  ]
+
+endsection: output

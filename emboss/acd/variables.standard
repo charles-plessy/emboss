@@ -9,6 +9,7 @@ auto              boolean "N"                   "Run with all default values unl
 axis2c            string  "1"                   "Set to 1 if built with the axis2c library"
 axis2c_home       string "AXIS2C directory)"    "AXIS2 C library directory"
 cachesize         integer "2000"                "Cache size to use for database indexing"
+cramreference     string  ""                    "FASTA file of reference sequences for CRAM input, where htslib does not find them itself"
 data              string  "(install directory)" "EMBOSS directory for finding data files"
 debug             boolean "N"                   "Write debug output to program.dbg unless -nodebug is on the command line"
 debugbuffer       boolean "N"                   "Buffer debug output to save I/O time but risk losing output on a crash"

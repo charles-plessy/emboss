@@ -165,6 +165,8 @@ embossdata.acd \
 embossupdate.acd \
 embossversion.acd \
 emma.acd \
+emmafft.acd \
+emmuscle.acd \
 emowse.acd \
 entret.acd \
 epestfind.acd \

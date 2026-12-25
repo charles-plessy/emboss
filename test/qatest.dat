@@ -315,7 +315,7 @@ PP EMBOSS_ACDROOT=../../acd
 PP export EMBOSS_ACDROOT
 CL qatest -help -verbose
 FI stderr
-FZ = 4978
+FZ = 5053
 FP /^Version: EMBOSS:6\.\d+\.[\d+.]+\n/
 FP 31 /   boolean /
 FP  9 /   integer /
@@ -10034,6 +10034,70 @@ FP /AF362887:0.07397\)\n/
 FP 11 /^\(\n/
 //
 
+ID emmafft-ex
+RQ mafft
+AP emmafft
+IN ../../data/globins.fasta
+IN
+FI stderr
+FC = 2
+FP 0 /Warning: /
+FP 0 /Error: /
+FP 0 /Died: /
+##
+## the alignment depends on the mafft version: the tests are on the
+## number, names and order of the sequences and on the presence of gaps
+##
+FI hbb_human.aln
+FP 7 /^>/
+FP s /^>HBB_HUMAN .*^>HBB_HORSE .*^>HBA_HUMAN .*^>HBA_HORSE .*^>MYG_PHYCA .*^>GLB5_PETMA .*^>LGB2_LUPLU /
+FP /[A-Z]-+[A-Z]/
+//
+
+ID emmafft-dna
+RQ mafft
+AP emmafft
+CL ../../data/tropomyosin.fasta -method fftns2 -osformat msf -auto
+FI stderr
+FC = 0
+FI bf056441.aln
+FP /^!!NA_MULTIPLE_ALIGNMENT 1\.0\n/
+FP 13 /^ +Name: /
+FP /^ +Name: BF056441 .*\n +Name: BE848719 /
+//
+
+ID emmuscle-ex
+RQ muscle
+AP emmuscle
+IN ../../data/globins.fasta
+IN
+FI stderr
+FC = 2
+FP 0 /Warning: /
+FP 0 /Error: /
+FP 0 /Died: /
+##
+## the alignment depends on the muscle version: the tests are on the
+## number, names and order of the sequences and on the presence of gaps
+##
+FI hbb_human.aln
+FP 7 /^>/
+FP s /^>HBB_HUMAN .*^>HBB_HORSE .*^>HBA_HUMAN .*^>HBA_HORSE .*^>MYG_PHYCA .*^>GLB5_PETMA .*^>LGB2_LUPLU /
+FP /[A-Z]-+[A-Z]/
+//
+
+ID emmuscle-dna
+RQ muscle
+AP emmuscle
+CL ../../data/tropomyosin.fasta -osformat msf -auto
+FI stderr
+FC = 0
+FI bf056441.aln
+FP /^!!NA_MULTIPLE_ALIGNMENT 1\.0\n/
+FP 13 /^ +Name: /
+FP /^ +Name: BF056441 .*\n +Name: BE848719 /
+//
+
 ID entret-ex
 AP entret
 CL tembl:x65923
@@ -14921,8 +14985,9 @@ ID seq-inauto-fastq
 AP seqret
 CL -auto ../../data/fastqall.sanger test.out -osf experiment
 FI test.out
-FC = 5
+FC = 10
 FP /^ID   .* 94 BP\.\n/
+FP /^AV   73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54\n/
 FP /^SQ   Sequence 94 BP; 24 A; 24 C; 23 G; 23 T; 0 other;/
 //
 

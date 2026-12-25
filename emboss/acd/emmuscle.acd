@@ -1,0 +1,79 @@
+application: emmuscle [
+  documentation: "Multiple sequence alignment (MUSCLE wrapper)"
+  groups: "Alignment:Multiple"
+  gui: "yes"
+  batch: "yes"
+  cpu: "medium"
+  external: "muscle MUSCLE version 3 or version 5.
+		    See: https://drive5.com/muscle"
+    relations: "EDAM_topic:0182 Sequence alignment"
+    relations: "EDAM_operation:0499 Multiple sequence alignment construction
+                (phylogenetic tree-based)"
+]
+
+section: input [
+  information: "Input section"
+  type: "page"
+]
+
+  seqall: sequence [
+    parameter: "Y"
+    type: "any"
+    relations: "EDAM_data:0849 Sequence record"
+  ]
+
+endsection: input
+
+section: additional [
+  information: "Additional section"
+  type: "page"
+]
+
+  boolean: super [
+    additional: "Y"
+    default: "N"
+    information: "Use the Super5 algorithm, for large inputs (MUSCLE 5
+                  only)"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  boolean: reorder [
+    additional: "Y"
+    default: "N"
+    information: "Write the sequences in the order chosen by MUSCLE
+                  instead of the input order"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  integer: threads [
+    additional: "Y"
+    default: "1"
+    minimum: "0"
+    information: "Number of threads (0: chosen by MUSCLE; no effect
+                  with MUSCLE 3)"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+  boolean: progress [
+    additional: "Y"
+    default: "N"
+    information: "Show the progress messages of MUSCLE"
+    relations: "EDAM_data:2527 Parameter"
+  ]
+
+endsection: additional
+
+section: output [
+  information: "Output section"
+  type: "page"
+]
+
+  seqoutset: outseq [
+    parameter: "Y"
+    type: "gapany"
+    extension: "aln"
+    aligned: "Y"
+    relations: "EDAM_data:0849 Sequence record"
+  ]
+
+endsection: output

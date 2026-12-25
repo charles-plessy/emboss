@@ -55,6 +55,10 @@
 #include <math.h>
 #include <errno.h>
 
+#ifdef HAVE_HTSLIB
+#include <htslib/sam.h>
+#endif /* HAVE_HTSLIB */
+
 
 #ifdef WIN32
 #define fileno _fileno
@@ -968,6 +972,7 @@ static AjBool     seqRead(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadAce(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadAcedb(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadBam(AjPSeq thys, AjPSeqin seqin);
+static AjBool     seqReadCram(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadBiomart(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadClustal(AjPSeq thys, AjPSeqin seqin);
 static AjBool     seqReadCodata(AjPSeq thys, AjPSeqin seqin);
@@ -1182,11 +1187,11 @@ static SeqOInFormat seqinFormatDef[] =
                                                            read bad files */
     {"fastq",
      "1930", "FASTQ short read format ignoring quality scores",
-     AJFALSE, AJTRUE,  AJTRUE,  AJFALSE,
+     AJFALSE, AJFALSE, AJTRUE,  AJFALSE,
      AJFALSE, AJFALSE, &seqReadFastq, AJFALSE, AJFALSE},
     {"fastq-sanger",
      "1932", "FASTQ short read format with phred quality",
-     AJFALSE, AJFALSE, AJTRUE,  AJFALSE,
+     AJFALSE, AJTRUE,  AJTRUE,  AJFALSE,
      AJFALSE, AJFALSE, &seqReadFastqSanger, AJFALSE, AJFALSE},
     {"fastq-illumina",
      "1931", "FASTQ Illumina 1.3 short read format",
@@ -1400,6 +1405,10 @@ static SeqOInFormat seqinFormatDef[] =
      "2572", "Binary Sequence Alignment/Map (BAM) format",
      AJFALSE, AJTRUE, AJTRUE,  AJFALSE,
      AJFALSE, AJTRUE, &seqReadBam, AJFALSE, AJTRUE},
+    {"cram",
+     "3462", "CRAM format (needs htslib)",
+     AJFALSE, AJTRUE, AJTRUE,  AJFALSE,
+     AJFALSE, AJTRUE, &seqReadCram, AJFALSE, AJTRUE},
     {"ensembl",
      "0000", "Ensembl SQL format",
      AJFALSE, AJFALSE, AJTRUE,  AJTRUE,
@@ -10120,6 +10129,7 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
     int cigop;
     ajuint cigend;
     ajuint cigint;
+    ajuint auxlen;
     AjPStr cigarstr = NULL;
     AjPStr namestr = NULL;
     AjPStr seqstr = NULL;
@@ -10198,7 +10208,8 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
     b = bamdata->bam;
     ret = ajSeqBamRead(bamdata->gzfile, b);
     if(ret < -1)
-        ajErr("seqReadBam truncated file return %d\n", ret);
+        ajDie("BAM file '%F' is truncated or corrupt (read returned %d)",
+              infile, ret);
 
     if(ret == -1)
     {
@@ -10208,6 +10219,11 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
         free(bamdata->bam->data); free(bamdata->bam);
 
         AJFREE(seqin->SeqData);
+
+        /* continue with the next file of a wildcard file name */
+        if(ajFileReopenNext(infile))
+            return seqReadBam(thys, seqin);
+
         return ajFalse;
     }
 
@@ -10352,9 +10368,30 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
                            (ajuint) d[dpos]);
             dpos += 4;
         }
+        else if (dp == 'B')
+        {
+            /* array: value type, number of values, values */
+            dp = d[dpos++];
+            memcpy(&auxlen, &d[dpos], 4);
+
+            if(bigendian)
+                ajByteRevLen4u(&auxlen);
+
+            dpos += 4;
+            ajFmtPrintAppS(&tagstr,"%c,%u values", dp, auxlen);
+
+            if(dp == 'c' || dp == 'C')
+                dpos += auxlen;
+            else if(dp == 's' || dp == 'S')
+                dpos += 2 * auxlen;
+            else
+                dpos += 4 * auxlen;
+        }
         else {
-            ajWarn("Unknown BAM aux type char(%d) '%c'", (ajint) dp, dp);
+            /* size unknown: the remaining tags cannot be found */
+            ajDebug("Unknown BAM aux type char(%d) '%c'\n", (ajint) dp, dp);
             ajFmtPrintAppS(&tagstr,"???");
+            break;
         }
     }
 
@@ -10366,6 +10403,169 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
     return ajTrue;
 }
 
+
+
+
+
+/* @funcstatic seqReadCram ****************************************************
+**
+** Given data in a sequence structure, tries to read everything needed
+** using CRAM format. The file is opened and decoded by htslib.
+**
+** As for BAM and SAM, each read is returned as stored, with its name,
+** bases and base qualities.
+**
+** Reads stored as differences from a reference need that reference.
+** htslib finds it as usual (REF_PATH, REF_CACHE, or the UR tag in the header).
+** The EMBOSS variable EMBOSS_CRAMREFERENCE can name a FASTA file instead.
+**
+** @param [w] thys [AjPSeq] Sequence object
+** @param [u] seqin [AjPSeqin] Sequence input object
+** @return [AjBool] ajTrue on success
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static AjBool seqReadCram(AjPSeq thys, AjPSeqin seqin)
+{
+#ifdef HAVE_HTSLIB
+    struct cramdata
+    {
+        htsFile* fp;
+        sam_hdr_t* header;
+        bam1_t* b;
+    } *cramdata = NULL;
+    AjPFile infile;
+    AjPStr refstr = NULL;
+    AjPStr seqstr = NULL;
+    const char* filename;
+    const unsigned char* d;
+    enum htsLogLevel loglevel;
+    ajuint len;
+    ajuint i;
+    int ret;
+
+    infile = ajFilebuffGetFile(seqin->Input->Filebuff);
+
+    for(;;)
+    {
+        if(!seqin->SeqData)
+        {
+            filename = ajFileGetNameC(infile);
+
+            if(ajFileIsStdin(infile))
+            {
+                /* testing other formats has taken data from stdin */
+                if(!seqin->Input->Format)
+                    return ajFalse;
+
+                filename = "-";
+            }
+
+            AJNEW0(cramdata);
+
+            /* files in other formats are tested here: no htslib messages */
+            loglevel = hts_get_log_level();
+            hts_set_log_level(HTS_LOG_OFF);
+            cramdata->fp = hts_open(filename, "r");
+            hts_set_log_level(loglevel);
+
+            if(cramdata->fp && hts_get_format(cramdata->fp)->format == cram)
+            {
+                if(ajNamGetValueC("cramreference", &refstr))
+                    hts_set_opt(cramdata->fp, CRAM_OPT_REFERENCE,
+                                ajStrGetPtr(refstr));
+
+                ajStrDel(&refstr);
+                cramdata->header = sam_hdr_read(cramdata->fp);
+            }
+
+            if(!cramdata->header)
+            {
+                ajDebug("seqReadCram: not a CRAM file, or no header\n");
+
+                if(cramdata->fp)
+                    hts_close(cramdata->fp);
+
+                AJFREE(cramdata);
+
+                return ajFalse;
+            }
+
+            cramdata->b = bam_init1();
+            seqin->SeqData = cramdata;
+        }
+
+        /* next CRAM record */
+
+        cramdata = seqin->SeqData;
+        ret = sam_read1(cramdata->fp, cramdata->header, cramdata->b);
+
+        if(ret >= 0)
+            break;
+
+        if(ret < -1)
+            ajDie("Failed to read CRAM file '%F': truncated file, "
+                  "or reference sequence not found", infile);
+
+        bam_destroy1(cramdata->b);
+        sam_hdr_destroy(cramdata->header);
+        hts_close(cramdata->fp);
+        AJFREE(seqin->SeqData);
+
+        /* end of file: continue with the next file of a wildcard list */
+
+        if(!ajFileReopenNext(infile))
+        {
+            ajFilebuffClear(seqin->Input->Filebuff, 0);
+
+            return ajFalse;
+        }
+    }
+
+    ajStrAssignC(&thys->Name, bam_get_qname(cramdata->b));
+
+    len = (ajuint) cramdata->b->core.l_qseq;
+    d = bam_get_seq(cramdata->b);
+    seqstr = ajStrNewRes(len+1);
+
+    for(i=0; i < len; i++)
+        ajStrAppendK(&seqstr, seq_nt16_str[bam_seqi(d, i)]);
+
+    ajStrAssignRef(&thys->Seq, seqstr);
+    ajStrDel(&seqstr);
+
+    d = bam_get_qual(cramdata->b);
+
+    if(!len || d[0] == 0xFF)
+    {
+        AJFREE(thys->Accuracy);
+        thys->Qualsize = 0;
+    }
+    else
+    {
+        if(thys->Qualsize < len)
+            AJCRESIZE(thys->Accuracy, len);
+
+        thys->Qualsize = len;
+
+        for(i=0; i < len; i++)
+            thys->Accuracy[i] = (float) d[i];
+    }
+
+    return ajTrue;
+#else /* !HAVE_HTSLIB */
+    (void) thys;
+
+    /* only complain where the user asked for CRAM */
+    if(seqin->Input->Format)
+        ajErr("CRAM input is not available: "
+              "EMBOSS was built without htslib (configure --with-htslib)");
+
+    return ajFalse;
+#endif /* HAVE_HTSLIB */
+}
 
 
 
@@ -10405,7 +10605,8 @@ static AjBool seqReadSam(AjPSeq thys, AjPSeqin seqin)
 
     ok = ajTextinStoreReadline(seqin->Input, &seqReadLine, &thys->TextPtr);
 
-    if(ajTextinGetCount(seqin->Input) == 1)
+    /* not only at the first record: files can be joined or follow in a list */
+    if(ajStrGetCharFirst(seqReadLine) == '@')
     {
         while(ok && ajStrGetCharFirst(seqReadLine) == '@')
         {
@@ -10604,6 +10805,10 @@ static AjBool seqReadSam(AjPSeq thys, AjPSeqin seqin)
 
     ajStrDelStatic(&seqToken);
     ajStrTokenReset(seqHandle);
+
+    /* the record is done: an empty buffer lets a wildcard file name */
+    /* continue with its next file */
+    ajFilebuffClear(buff, 0);
 
     return ajTrue;
 }
@@ -10895,6 +11100,8 @@ static AjBool seqReadStrider(AjPSeq thys, AjPSeqin seqin)
     AjBool ok = ajTrue;
 
     buff = seqin->Input->Filebuff;
+
+    ajStrDelStatic(&seqToken);     /* may be left by another format */
 
     do
     {

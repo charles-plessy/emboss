@@ -42,6 +42,16 @@
 #include "ajnam.h"
 #include "ajfileio.h"
 
+#ifdef HAVE_READLINE
+#include <unistd.h>
+#ifdef HAVE_EDITLINE_READLINE_H
+#include <editline/readline.h>
+#else /* !HAVE_EDITLINE_READLINE_H */
+#include <readline/readline.h>
+#include <readline/history.h>
+#endif /* HAVE_EDITLINE_READLINE_H */
+#endif /* HAVE_READLINE */
+
 #ifdef __CYGWIN__
 #define fopen(a,b) ajSysFuncFopen(a,b)
 #endif
@@ -1986,6 +1996,10 @@ FILE* ajMessGetDebugfile(void)
 **
 ** Writes a prompt to the terminal and reads one line from the user.
 **
+** If EMBOSS was built with readline or libedit, and standard input and
+** standard error are a terminal, the reply can be edited, earlier replies
+** can be recalled and file names can be completed.
+**
 ** @param [w] pthis [AjPStr*] Buffer for the user response.
 ** @param [r] fmt [const char*] Format string
 ** @param [v] [...] Variable argument list.
@@ -2006,6 +2020,37 @@ ajint ajUserGet(AjPStr* pthis, const char* fmt, ...)
     ajint ilen;
     ajint jlen;
     ajint fileBuffSize = ajFileValueBuffsize();
+#ifdef HAVE_READLINE
+    AjPStr prompt = NULL;
+    char *line;
+
+    if(!ajFileValueRedirectStdin() &&
+       isatty(fileno(stdin)) && isatty(fileno(stderr)))
+    {
+        va_start(args, fmt);
+        ajFmtVPrintS(&prompt, fmt, args);
+        va_end(args);
+
+        rl_outstream = stderr;    /* prompts are written to standard error */
+        line = readline(ajStrGetPtr(prompt));
+        ajStrDel(&prompt);
+
+        if(!line)
+        {
+            ajErr("Unable to get reply from user - end of standard input");
+            ajExitBad();
+        }
+
+        if(*line)
+            add_history(line);
+
+        ajStrAssignC(pthis, line);
+        free(line);
+        ajStrTrimWhite(pthis);
+
+        return ajStrGetLen(*pthis);
+    }
+#endif /* HAVE_READLINE */
 
     va_start(args, fmt);
     ajFmtVError(fmt, args);

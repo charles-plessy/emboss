@@ -83,6 +83,8 @@
 
 #ifdef WIN32
 #include "win32.h"
+#define fileno _fileno
+#define isatty _isatty
 #endif
 
 
@@ -3058,7 +3060,8 @@ AcdOQual acdQualAppl[] =	  /* careful: index numbers used in */
     {"auto",       "N", "boolean", "Turn off prompts"},
     {"stdout",     "N", "boolean", "Write first file to standard output"},
     {"filter",     "N", "boolean", "Read first file from standard input, "
-	                           "write first file to standard output"},
+	                           "write first file to standard output. "
+	                           "Default: on if either is not a terminal"},
     /* after auto and stdout so it can replace */
     {"options",    "N", "boolean", "Prompt for standard and additional values"},
     {"debug",      "N", "boolean", "Write debug output to program.dbg"},
@@ -10428,7 +10431,11 @@ static void acdSetInfile(AcdPAcd thys)
     acdAttrToBool(thys, "nullok", ajFalse, &nullok);
     acdAttrToBool(thys, "trydefault", ajFalse, &trydefault);
 
-    acdInFilename(&infname);
+    if(nullok)			/* a filter does not read an optional file */
+	ajStrAssignClear(&infname);
+    else
+	acdInFilename(&infname);
+
     required = acdIsRequired(thys);
     acdReplyInitS(thys, infname, &acdReplyDef);
     acdPromptInfile(thys);
@@ -10445,7 +10452,9 @@ static void acdSetInfile(AcdPAcd thys)
 
 	if(ajStrGetLen(acdReply))
 	{
-	    if(!ajFilenameHasPath(acdReply))
+	    /* "stdin" is standard input, not a file of the directory */
+
+	    if(!ajFilenameHasPath(acdReply) && !ajStrMatchC(acdReply, "stdin"))
                 val = ajFileNewInNamePathS(acdReply,inpath);
             else
                 val = ajFileNewInNameS(acdReply);
@@ -14755,7 +14764,7 @@ static void acdSetSeqall(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqall);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqall[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -14938,7 +14947,7 @@ static void acdSetSeqsetall(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqsetall);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqsetall[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -16027,7 +16036,7 @@ static void acdSetSeqset(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqset);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqset[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -24949,7 +24958,7 @@ static void acdArgsScan(ajint argc, char * const argv[])
 	if(!strcmp(cp, "noerror"))
 	    AjErrorLevel.error = ajFalse;
 
-	if(!strcmp(cp, "-fatal"))
+	if(!strcmp(cp, "fatal"))
 	    AjErrorLevel.fatal = ajTrue;
 
 	if(!strcmp(cp, "nofatal"))
@@ -30001,7 +30010,16 @@ static AjBool acdSetQualAppl(const AcdPAcd thys, AjBool val)
 			   setstr, setval);
 		}
 		else	    /* nothing found, use the default value */
+		{
 		    setval = val;
+
+		    /* filter: on where input or output is not a terminal */
+
+		    if(i == 2 &&
+		       (!isatty(fileno(stdin)) || !isatty(fileno(stdout))))
+			setval = ajTrue;
+		}
+
 		ajStrDel(&setstr);
 	    }
 

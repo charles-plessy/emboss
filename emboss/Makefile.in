@@ -109,6 +109,7 @@ bin_PROGRAMS = aaindexextract$(EXEEXT) abiview$(EXEEXT) acdc$(EXEEXT) \
 	edamisformat$(EXEEXT) edamisid$(EXEEXT) edamname$(EXEEXT) \
 	edialign$(EXEEXT) einverted$(EXEEXT) embossdata$(EXEEXT) \
 	embossupdate$(EXEEXT) embossversion$(EXEEXT) emma$(EXEEXT) \
+	emmafft$(EXEEXT) emmuscle$(EXEEXT) \
 	emowse$(EXEEXT) entret$(EXEEXT) epestfind$(EXEEXT) \
 	eprimer3$(EXEEXT) eprimer32$(EXEEXT) equicktandem$(EXEEXT) \
 	est2genome$(EXEEXT) etandem$(EXEEXT) extractalign$(EXEEXT) \
@@ -982,6 +983,22 @@ am_emma_OBJECTS = emma.$(OBJEXT)
 emma_OBJECTS = $(am_emma_OBJECTS)
 emma_LDADD = $(LDADD)
 emma_DEPENDENCIES = ../nucleus/libnucleus.la ../ajax/acd/libacd.la \
+	../ajax/ajaxdb/libajaxdb.la ../ajax/ensembl/libensembl.la \
+	../ajax/graphics/libajaxg.la ../ajax/core/libajax.la \
+	$(am__append_3) ../ajax/pcre/libepcre.la \
+	../plplot/libeplplot.la $(am__DEPENDENCIES_1)
+am_emmafft_OBJECTS = emmafft.$(OBJEXT)
+emmafft_OBJECTS = $(am_emmafft_OBJECTS)
+emmafft_LDADD = $(LDADD)
+emmafft_DEPENDENCIES = ../nucleus/libnucleus.la ../ajax/acd/libacd.la \
+	../ajax/ajaxdb/libajaxdb.la ../ajax/ensembl/libensembl.la \
+	../ajax/graphics/libajaxg.la ../ajax/core/libajax.la \
+	$(am__append_3) ../ajax/pcre/libepcre.la \
+	../plplot/libeplplot.la $(am__DEPENDENCIES_1)
+am_emmuscle_OBJECTS = emmuscle.$(OBJEXT)
+emmuscle_OBJECTS = $(am_emmuscle_OBJECTS)
+emmuscle_LDADD = $(LDADD)
+emmuscle_DEPENDENCIES = ../nucleus/libnucleus.la ../ajax/acd/libacd.la \
 	../ajax/ajaxdb/libajaxdb.la ../ajax/ensembl/libensembl.la \
 	../ajax/graphics/libajaxg.la ../ajax/core/libajax.la \
 	$(am__append_3) ../ajax/pcre/libepcre.la \
@@ -2775,7 +2792,9 @@ SOURCES = $(aaindexextract_SOURCES) $(abiview_SOURCES) $(acdc_SOURCES) \
 	$(edamisformat_SOURCES) $(edamisid_SOURCES) \
 	$(edamname_SOURCES) $(edialign_SOURCES) $(einverted_SOURCES) \
 	$(embossdata_SOURCES) embossupdate.c $(embossversion_SOURCES) \
-	$(emma_SOURCES) $(emowse_SOURCES) $(ensembltest_SOURCES) \
+	$(emma_SOURCES) \
+	$(emmafft_SOURCES) $(emmuscle_SOURCES) \
+	$(emowse_SOURCES) $(ensembltest_SOURCES) \
 	$(entrails_SOURCES) $(entrailsbook_SOURCES) \
 	$(entrailshtml_SOURCES) $(entrailswiki_SOURCES) \
 	$(entret_SOURCES) $(epestfind_SOURCES) $(eprimer3_SOURCES) \
@@ -2888,7 +2907,9 @@ DIST_SOURCES = $(aaindexextract_SOURCES) $(abiview_SOURCES) \
 	$(edamisformat_SOURCES) $(edamisid_SOURCES) \
 	$(edamname_SOURCES) $(edialign_SOURCES) $(einverted_SOURCES) \
 	$(embossdata_SOURCES) embossupdate.c $(embossversion_SOURCES) \
-	$(emma_SOURCES) $(emowse_SOURCES) $(ensembltest_SOURCES) \
+	$(emma_SOURCES) \
+	$(emmafft_SOURCES) $(emmuscle_SOURCES) \
+	$(emowse_SOURCES) $(ensembltest_SOURCES) \
 	$(entrails_SOURCES) $(entrailsbook_SOURCES) \
 	$(entrailshtml_SOURCES) $(entrailswiki_SOURCES) \
 	$(entret_SOURCES) $(epestfind_SOURCES) $(eprimer3_SOURCES) \
@@ -3314,6 +3335,8 @@ einverted_SOURCES = einverted.c
 embossdata_SOURCES = embossdata.c
 embossversion_SOURCES = embossversion.c
 emma_SOURCES = emma.c
+emmafft_SOURCES = emmafft.c
+emmuscle_SOURCES = emmuscle.c
 emowse_SOURCES = emowse.c
 entret_SOURCES = entret.c
 epestfind_SOURCES = epestfind.c
@@ -3909,6 +3932,12 @@ embossversion$(EXEEXT): $(embossversion_OBJECTS) $(embossversion_DEPENDENCIES) $
 emma$(EXEEXT): $(emma_OBJECTS) $(emma_DEPENDENCIES) $(EXTRA_emma_DEPENDENCIES) 
 	@rm -f emma$(EXEEXT)
 	$(LINK) $(emma_OBJECTS) $(emma_LDADD) $(LIBS)
+emmafft$(EXEEXT): $(emmafft_OBJECTS) $(emmafft_DEPENDENCIES) $(EXTRA_emmafft_DEPENDENCIES)
+	@rm -f emmafft$(EXEEXT)
+	$(LINK) $(emmafft_OBJECTS) $(emmafft_LDADD) $(LIBS)
+emmuscle$(EXEEXT): $(emmuscle_OBJECTS) $(emmuscle_DEPENDENCIES) $(EXTRA_emmuscle_DEPENDENCIES)
+	@rm -f emmuscle$(EXEEXT)
+	$(LINK) $(emmuscle_OBJECTS) $(emmuscle_LDADD) $(LIBS)
 emowse$(EXEEXT): $(emowse_OBJECTS) $(emowse_DEPENDENCIES) $(EXTRA_emowse_DEPENDENCIES) 
 	@rm -f emowse$(EXEEXT)
 	$(LINK) $(emowse_OBJECTS) $(emowse_LDADD) $(LIBS)
@@ -4629,6 +4658,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/embossupdate.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/embossversion.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/emma.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/emmafft.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/emmuscle.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/emowse.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/ensembltest.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/entrails.Po@am__quote@
