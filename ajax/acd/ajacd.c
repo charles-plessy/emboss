@@ -14755,7 +14755,7 @@ static void acdSetSeqall(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqall);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqall[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -14938,7 +14938,7 @@ static void acdSetSeqsetall(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqsetall);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqsetall[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -16027,7 +16027,7 @@ static void acdSetSeqset(AcdPAcd thys)
        /* sequences have special set attributes */
     
         thys->SAttr = acdAttrListCount(acdCalcSeqset);
-        thys->SetAttr = &acdCalcSeq[0];
+        thys->SetAttr = &acdCalcSeqset[0];
         thys->SetStr = AJCALLOC0(thys->SAttr, sizeof(AjPStr));
     
         ajStrFromInt(&thys->SetStr[ACD_SEQ_BEGIN], 0);
@@ -24949,7 +24949,7 @@ static void acdArgsScan(ajint argc, char * const argv[])
 	if(!strcmp(cp, "noerror"))
 	    AjErrorLevel.error = ajFalse;
 
-	if(!strcmp(cp, "-fatal"))
+	if(!strcmp(cp, "fatal"))
 	    AjErrorLevel.fatal = ajTrue;
 
 	if(!strcmp(cp, "nofatal"))

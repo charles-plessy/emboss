@@ -1558,6 +1558,7 @@ AjPFile ajFileNewListinPathWild(const AjPStr path, const AjPStr wildname)
     }
 
     closedir(dp);
+    ajListSort(list, &ajStrVcmp);  /* directory order is not defined */
     ajDebug("%d files for '%S' '%S'\n", dirsize, path, wildname);
 
     return ajFileNewListinList(list);
@@ -1662,6 +1663,7 @@ AjPFile ajFileNewListinPathWildExclude(const AjPStr path,
     }
 
     closedir(dp);
+    ajListSort(list, &ajStrVcmp);  /* directory order is not defined */
     ajDebug("%d files for '%S' '%S'\n", dirsize, path, wildname);
 
     return ajFileNewListinList(list);
@@ -2812,6 +2814,8 @@ void ajFileTrace(const AjPFile file)
 
         while (!ajListIterDone(iter))
             ajDebug("    %3Ld: '%S'\n", ++j, ajListstrIterGet(iter));
+
+        ajListIterDel(&iter);
     }
 
     return;
@@ -3252,6 +3256,7 @@ AjPFilebuff ajFilebuffNewPathWild(const AjPStr path,
     }
 
     closedir(dp);
+    ajListSort(list, &ajStrVcmp);  /* directory order is not defined */
     ajDebug("%d files for '%S' '%S'\n", dirsize, path, wildname);
 
     return ajFilebuffNewListinList(list);
@@ -3358,6 +3363,7 @@ AjPFilebuff ajFilebuffNewPathWildExclude(const AjPStr path,
     }
 
     closedir(dp);
+    ajListSort(list, &ajStrVcmp);  /* directory order is not defined */
     ajDebug("%d files for '%S' '%S'\n", dirsize, path, wildname);
     ajStrDelStatic(&fileNameTmp);
 
