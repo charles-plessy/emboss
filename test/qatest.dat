@@ -18189,6 +18189,47 @@ FI x65923.embl
 FP /X65923/
 //
 
+##
+## In a filter the first parameter can be left out: it is standard input
+##
+ID seqret-stdin-stdout
+AP seqret
+CL -filter stdout
+IN >red
+IN AUGAAGAUGA
+FI stderr
+FC = 0
+FI stdout
+FC = 2
+FP /^>red *\nAUGAAGAUGA\n/
+//
+
+ID needle-stdin-first
+AP needle
+CL -filter ../../data/cofold-blue.fasta
+IN >red
+IN AUGAAGAUGA
+FI stderr
+FC = 0
+FI stdout
+FP /\n# 1: red\n# 2: blue\n/
+//
+
+##
+## but not where the first value can be read: here, a file
+##
+ID seqret-filter-file
+AP seqret
+CL -filter ../../data/cofold-blue.fasta
+IN >red
+IN AUGAAGAUGA
+FI stderr
+FC = 0
+FI stdout
+FC = 2
+FP /^>blue *\nCUGUCUGUCUUGAGACA\n/
+//
+
 
 ID seqret-circ1
 AP seqret
