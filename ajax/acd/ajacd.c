@@ -823,8 +823,14 @@ static AjPTable acdGrpTable = NULL;
 
 static void      acdAmbigApp(AjPStr* pambiglist, const AjPStr str);
 static void      acdAmbigAppC(AjPStr* pambiglist, const char* txt);
+static ajint     acdArgsFit(const char * const *args, ajint nargs,
+			    const AjBool *named, ajint first);
+static const char* acdArgsName(const char *arg);
+static AcdPAcd   acdArgsParam(const AjBool *named, ajint num);
 static void      acdArgsParse(ajint argc, char * const argv[]);
 static void      acdArgsScan(ajint argc, char * const argv[]);
+static AjBool    acdArgsSkipFirst(ajint argc, char * const argv[]);
+static ajint     acdArgsUse(const char *arg);
 static ajint     acdAttrCount(ajint itype);
 static ajint     acdAttrKeyCount(ajint ikey);
 static ajint     acdAttrListCount(const AcdPAttr attr);
@@ -973,6 +979,7 @@ static ajint     acdIsQual(const char* arg, const char* arg2, ajint *iparam,
 static AjBool    acdIsQtype(const AcdPAcd thys);
 static AjBool    acdIsRequired(const AcdPAcd thys);
 static AjBool    acdIsRightB(AjPStr* pstr, AjPList listwords);
+static AjBool    acdIsStdintype(const AcdPAcd thys);
 static AjBool    acdIsStype(const AcdPAcd thys);
 static AjBool    acdIsVtype(const AcdPAcd thys);
 static const AjPStr acdKnowntypeDesc(const AcdPAcd thys);
@@ -24982,6 +24989,305 @@ static void acdArgsScan(ajint argc, char * const argv[])
 
 
 
+/* @funcstatic acdArgsSkipFirst ***********************************************
+**
+** Tests whether the first parameter was left out of the command line because
+** it is standard input, as in "cat a.fasta | seqret stdout".
+**
+** Only for a filter that has a pipe, a file or a socket as standard input.
+** The first parameter was left out if
+**
+** (a) the values cannot be right otherwise: "stdout" would be an input, or a
+**     parameter that has no default would have no value, or
+** (b) standard output is a terminal, so that only the input is redirected,
+**     and a value would be an input that does not exist.
+**
+** Otherwise the values are for the first parameter and those after it. This
+** is needed because standard input is not a terminal in many places where
+** programs are not meant to read it: loops that read a list, remote shells,
+** batch systems.
+**
+** In case (b), if the values fit both ways the program dies: one way would
+** overwrite a file that the other way reads. With -auto, -stdout or -filter
+** on the command line, only case (a) is used.
+**
+** @param [r] argc [ajint] Number of arguments
+** @param [r] argv [char* const[]] Actual arguments as a text array.
+** @return [AjBool] True if the first value is for the second parameter
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static AjBool acdArgsSkipFirst(ajint argc, char * const argv[])
+{
+    struct stat st;
+    const char **args;			/* values given without a name */
+    AjBool *named;			/* parameters given by name */
+    AjBool opt[3] = {AJFALSE, AJFALSE, AJTRUE}; /* acdQualAppl[0 to 2] */
+    AjBool given = ajFalse;		/* any of these was given */
+    AjBool ret   = ajFalse;
+    ajint nargs  = 0;
+    ajint asis;
+    ajint skip;
+    ajint iparam;
+    ajint number;
+    ajint i;
+    ajint j;
+    ajint k;
+    AcdPAcd acd   = NULL;
+    AjPStr qual   = NULL;
+    AjPStr noqual = NULL;
+    AjPStr value  = NULL;
+    AjPStr master = NULL;
+
+    if(argc < 2 || acdNParam < 2 || acdDoHelp ||
+       !acdIsStdintype(acdFindParam(1)))
+	return ajFalse;
+
+    if(fstat(fileno(stdin), &st) || (st.st_mode & S_IFMT) == S_IFCHR)
+	return ajFalse;			/* closed, terminal or /dev/null */
+
+    for(k=0; k < 3; k++)
+	if(ajNamGetValueC(acdQualAppl[k].Name, &value))
+	{
+	    ajStrToBool(value, &opt[k]);
+	    given = ajTrue;
+	}
+
+    AJCNEW0(args, argc);
+    AJCNEW0(named, acdNParam);
+    acdMasterQual = NULL;
+
+    for(i=1; i < argc; i++)
+    {
+	iparam = 0;
+	j = acdIsQual(argv[i], (i+1 < argc) ? argv[i+1] : NULL, &iparam,
+		      &qual, &noqual, &value, &number, &master, &acd);
+
+	if(!j)
+	{
+	    args[nargs++] = argv[i];
+	    ajStrAssignC(&value, argv[i]);
+	}
+	else
+	{
+	    if(iparam)
+		named[iparam-1] = ajTrue;
+
+	    for(k=0; k < 3; k++)
+		if(ajStrMatchC(acd->Name, acdQualAppl[k].Name))
+		{
+		    ajStrToBool(value, &opt[k]);
+		    given = ajTrue;
+		}
+
+	    i += j-1;
+	}
+
+	if(!strcmp(acdArgsName(ajStrGetPtr(value)), "stdin") ||
+	   ajStrMatchC(value, "/dev/stdin"))
+	    named[0] = ajTrue;		/* no need to guess where it goes */
+    }
+
+    if(opt[2] && nargs && !named[0])
+    {
+	asis = acdArgsFit(args, nargs, named, 0);
+	skip = acdArgsFit(args, nargs, named, 1);
+
+	acdLog("acdArgsSkipFirst as is: %d, without the first: %d\n",
+	       asis, skip);
+
+	for(k=0; skip == 2 && k < nargs; k++) /* find the first output */
+	    if(!strcmp(acdType[acdArgsParam(named, k+1)->Type].Group,
+		       "output"))
+		break;
+
+	if(skip && !asis)
+	    ret = ajTrue;
+	else if(skip == 2 && !given && isatty(fileno(stdout)))
+	{
+	    if(asis == 1)
+		ret = ajTrue;
+	    else if(k < nargs)
+		ajDie("'%s' exists, use -%S %s to read it "
+		      "or -%S %s to write to it",
+		      args[k], acdArgsParam(named, k)->Name, args[k],
+		      acdArgsParam(named, k+1)->Name, args[k]);
+	}
+	else if(skip == 2 && asis == 1 && k < nargs)
+	    ajWarn("'%s' not found, use -%S %s to write to it",
+		   args[k], acdArgsParam(named, k+1)->Name, args[k]);
+    }
+
+    AJFREE(args);
+    AJFREE(named);
+    ajStrDel(&qual);
+    ajStrDel(&noqual);
+    ajStrDel(&value);
+    ajStrDel(&master);
+
+    return ret;
+}
+
+
+
+
+/* @funcstatic acdArgsFit *****************************************************
+**
+** Tests whether command line values are possible for the parameters that
+** they would be assigned to, in order.
+**
+** @param [r] args [const char* const*] Values given without a name
+** @param [r] nargs [ajint] Number of values
+** @param [r] named [const AjBool*] True for the parameters given by name
+** @param [r] first [ajint] Number of parameters to leave out
+** @return [ajint] 0 if they are not possible, 1 if they are not possible with
+**                 the files as they are, 2 if they are possible
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static ajint acdArgsFit(const char * const *args, ajint nargs,
+			const AjBool *named, ajint first)
+{
+    AcdPAcd acd;
+    const char *group;
+    ajint ret = 2;
+    ajint k;
+
+    for(k=0; (acd = acdArgsParam(named, first+k)); k++)
+    {
+	group = acdType[acd->Type].Group;
+
+	if(k >= nargs)			/* no value left for this one */
+	{
+	    if(strcmp(group, "output") && strcmp(group, "graph") &&
+	       !acdAttrTestDefined(acd, "default"))
+		return 0;
+	}
+	else if(acdIsStdintype(acd))
+	{
+	    if(!strcmp(args[k], "stdout") || !strcmp(args[k], "stderr"))
+		return 0;
+
+	    if(!(acdArgsUse(args[k]) & 1))
+		ret = 1;
+	}
+	else if(!strcmp(group, "output") && !(acdArgsUse(args[k]) & 2))
+	    ret = 1;
+    }
+
+    return (k < nargs) ? 0 : ret;
+}
+
+
+
+
+/* @funcstatic acdArgsParam ***************************************************
+**
+** Returns a parameter by its number among those not given by name.
+**
+** @param [r] named [const AjBool*] True for the parameters given by name
+** @param [r] num [ajint] Number, from 0
+** @return [AcdPAcd] ACD item for the parameter, NULL after the last one
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static AcdPAcd acdArgsParam(const AjBool *named, ajint num)
+{
+    ajint i;
+
+    for(i=0; i < acdNParam; i++)
+	if(!named[i] && !num--)
+	    return acdFindParam(i+1);
+
+    return NULL;
+}
+
+
+
+
+/* @funcstatic acdArgsName ****************************************************
+**
+** Returns the part of a value that follows the format, if there is one, as in
+** "fasta::a.seq"
+**
+** @param [r] arg [const char*] Command line value
+** @return [const char*] Value without the format
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static const char* acdArgsName(const char *arg)
+{
+    const char *cp;
+
+    cp = strstr(arg, "::");
+
+    if(cp && strcspn(arg, "[") > (size_t) (cp - arg)) /* not a.seq[::r] */
+	return cp + 2;
+
+    return arg;
+}
+
+
+
+
+/* @funcstatic acdArgsUse *****************************************************
+**
+** Tests whether a value can be an input, an output or both. Any name can be
+** an output file. Inputs are files that are not empty, databases, list files,
+** queries, commands and sequences.
+**
+** @param [r] arg [const char*] Command line value
+** @return [ajint] Sum of 1 for an input, 2 for an output
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static ajint acdArgsUse(const char *arg)
+{
+    struct stat st;
+    const char *name;
+    AjPStr str = NULL;
+    AjBool exists;
+    AjBool isdb;
+
+    name = acdArgsName(arg);
+
+    if(!*name)
+	return 0;
+
+    str  = ajStrNewC(name);
+    isdb = ajNamDatabase(str);
+    ajStrDel(&str);
+
+    if(isdb || strchr(name, ':') || name[strlen(name)-1] == '|' ||
+       !strncmp(arg, "asis::", 6))
+	return 1;
+
+    if(*name == '@')
+	name++;
+
+    exists = !stat(name, &st) && (st.st_mode & S_IFMT) != S_IFDIR &&
+	(st.st_mode & S_IFMT) != S_IFCHR &&
+	((st.st_mode & S_IFMT) != S_IFREG || st.st_size);
+
+    if(*arg == '@' || !strncmp(arg, "list::", 6) || strpbrk(name, "*?["))
+	return exists ? 1 : 0;
+
+    return exists ? 3 : 2;
+}
+
+
+
+
 /* @funcstatic acdArgsParse ***************************************************
 **
 ** Steps through the command line and compares to the stored command structure.
@@ -25024,6 +25330,9 @@ static void acdArgsParse(ajint argc, char * const argv[])
     
     acdLog("\n");
     
+    if(acdArgsSkipFirst(argc, argv))	/* it is standard input */
+	acdParamSet[0] = ajTrue;
+
     acdMasterQual = NULL;
 /*    acdQualTestSkip = ajFalse; */
 
@@ -31784,6 +32093,39 @@ static AjBool acdIsQtype(const AcdPAcd thys)
 {
     if((thys->Level == ACD_QUAL) || (thys->Level == ACD_PARAM))
 	return ajTrue;
+
+    return ajFalse;
+}
+
+
+
+
+/* @funcstatic acdIsStdintype *************************************************
+**
+** Tests whether an ACD item is an input that a filter can read from
+** standard input: the types that use acdInFilename for the default name.
+**
+** @param [r] thys [const AcdPAcd] ACD item
+** @return [AjBool] True if it can be standard input
+**
+** @release 6.6.0
+** @@
+******************************************************************************/
+
+static AjBool acdIsStdintype(const AcdPAcd thys)
+{
+    static const char *types[] =
+    {
+	"assembly", "discretestates", "distances", "features", "frequencies",
+	"infile", "obo", "properties", "refseq", "resource", "seqall",
+	"seqset", "seqsetall", "sequence", "taxon", "text", "tree", "url",
+	"variation", "xml", NULL
+    };
+    ajint i;
+
+    for(i=0; types[i]; i++)
+	if(!strcmp(acdType[thys->Type].Name, types[i]))
+	    return ajTrue;
 
     return ajFalse;
 }
