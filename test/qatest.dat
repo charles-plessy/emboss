@@ -315,7 +315,7 @@ PP EMBOSS_ACDROOT=../../acd
 PP export EMBOSS_ACDROOT
 CL qatest -help -verbose
 FI stderr
-FZ = 4978
+FZ = 5053
 FP /^Version: EMBOSS:6\.\d+\.[\d+.]+\n/
 FP 31 /   boolean /
 FP  9 /   integer /

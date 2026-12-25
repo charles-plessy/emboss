@@ -83,6 +83,8 @@
 
 #ifdef WIN32
 #include "win32.h"
+#define fileno _fileno
+#define isatty _isatty
 #endif
 
 
@@ -3058,7 +3060,8 @@ AcdOQual acdQualAppl[] =	  /* careful: index numbers used in */
     {"auto",       "N", "boolean", "Turn off prompts"},
     {"stdout",     "N", "boolean", "Write first file to standard output"},
     {"filter",     "N", "boolean", "Read first file from standard input, "
-	                           "write first file to standard output"},
+	                           "write first file to standard output. "
+	                           "Default: on if either is not a terminal"},
     /* after auto and stdout so it can replace */
     {"options",    "N", "boolean", "Prompt for standard and additional values"},
     {"debug",      "N", "boolean", "Write debug output to program.dbg"},
@@ -10428,7 +10431,11 @@ static void acdSetInfile(AcdPAcd thys)
     acdAttrToBool(thys, "nullok", ajFalse, &nullok);
     acdAttrToBool(thys, "trydefault", ajFalse, &trydefault);
 
-    acdInFilename(&infname);
+    if(nullok)			/* a filter does not read an optional file */
+	ajStrAssignClear(&infname);
+    else
+	acdInFilename(&infname);
+
     required = acdIsRequired(thys);
     acdReplyInitS(thys, infname, &acdReplyDef);
     acdPromptInfile(thys);
@@ -10445,7 +10452,9 @@ static void acdSetInfile(AcdPAcd thys)
 
 	if(ajStrGetLen(acdReply))
 	{
-	    if(!ajFilenameHasPath(acdReply))
+	    /* "stdin" is standard input, not a file of the directory */
+
+	    if(!ajFilenameHasPath(acdReply) && !ajStrMatchC(acdReply, "stdin"))
                 val = ajFileNewInNamePathS(acdReply,inpath);
             else
                 val = ajFileNewInNameS(acdReply);
@@ -30001,7 +30010,16 @@ static AjBool acdSetQualAppl(const AcdPAcd thys, AjBool val)
 			   setstr, setval);
 		}
 		else	    /* nothing found, use the default value */
+		{
 		    setval = val;
+
+		    /* filter: on where input or output is not a terminal */
+
+		    if(i == 2 &&
+		       (!isatty(fileno(stdin)) || !isatty(fileno(stdout))))
+			setval = ajTrue;
+		}
+
 		ajStrDel(&setstr);
 	    }
 

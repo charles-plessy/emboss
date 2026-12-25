@@ -9,6 +9,13 @@ SET emboss_tempdata  $emboss_standard/test
 
 SET emboss_timetoday "2013-07-15 12:00:00"
 
+# The QA tests expect prompts and default output file names.
+# Filter mode turns itself on where standard input or standard output is
+# not a terminal, as in every test run: turn it off here.
+# Tests that need it give -filter, -auto or -stdout on the command line.
+
+SET emboss_filter "N"
+
 #######################################
 # Standard test databases
 #######################################
