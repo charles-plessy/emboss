@@ -252,13 +252,13 @@ static AjBool taxoutWriteNcbi(AjPFile outf, const AjPTax tax)
     ajFmtPrintF(outf, "\t%S\t|", tax->Rank);
     ajFmtPrintF(outf, "\t%S\t|", tax->Emblcode);
     ajFmtPrintF(outf, "\t%u\t|", (ajuint) tax->Divid);
-    ajFmtPrintF(outf, "\t%u\t|", (tax->Flags && 1));
+    ajFmtPrintF(outf, "\t%u\t|", ((tax->Flags & 1) != 0));
     ajFmtPrintF(outf, "\t%u\t|", (ajuint) tax->Gencode);
-    ajFmtPrintF(outf, "\t%u\t|", (tax->Flags && 2));
+    ajFmtPrintF(outf, "\t%u\t|", ((tax->Flags & 2) != 0));
     ajFmtPrintF(outf, "\t%u\t|", (ajuint) tax->Mitocode);
-    ajFmtPrintF(outf, "\t%u\t|", (tax->Flags && 4));
-    ajFmtPrintF(outf, "\t%u\t|", (tax->Flags && 8));
-    ajFmtPrintF(outf, "\t%u\t|", (tax->Flags && 16));
+    ajFmtPrintF(outf, "\t%u\t|", ((tax->Flags & 4) != 0));
+    ajFmtPrintF(outf, "\t%u\t|", ((tax->Flags & 8) != 0));
+    ajFmtPrintF(outf, "\t%u\t|", ((tax->Flags & 16) != 0));
 
     if(ajStrGetLen(tax->Comment))
        ajFmtPrintF(outf, "\t%S", tax->Comment);
@@ -306,13 +306,13 @@ static AjBool taxoutWriteTax(AjPFile outf, const AjPTax tax)
     ajFmtPrintF(outf, "rank: %S\n", tax->Rank);
     ajFmtPrintF(outf, "emblprefix: %S\n", tax->Emblcode);
     ajFmtPrintF(outf, "division: %u\n", (ajuint) tax->Divid);
-    ajFmtPrintF(outf, "divflag: %u\n", (tax->Flags && 1));
+    ajFmtPrintF(outf, "divflag: %u\n", ((tax->Flags & 1) != 0));
     ajFmtPrintF(outf, "gencode: %u\n", (ajuint) tax->Gencode);
-    ajFmtPrintF(outf, "gcflag: %u\n", (tax->Flags && 2));
+    ajFmtPrintF(outf, "gcflag: %u\n", ((tax->Flags & 2) != 0));
     ajFmtPrintF(outf, "mitocode: %u\n", (ajuint) tax->Mitocode);
-    ajFmtPrintF(outf, "mgcflag %u\n", (tax->Flags && 4));
-    ajFmtPrintF(outf, "hidden: %u\n", (tax->Flags && 8));
-    ajFmtPrintF(outf, "nosequence: %u\n", (tax->Flags && 16));
+    ajFmtPrintF(outf, "mgcflag %u\n", ((tax->Flags & 4) != 0));
+    ajFmtPrintF(outf, "hidden: %u\n", ((tax->Flags & 8) != 0));
+    ajFmtPrintF(outf, "nosequence: %u\n", ((tax->Flags & 16) != 0));
 
     if(ajStrGetLen(tax->Comment))
        ajFmtPrintF(outf, "comment: %S\n", tax->Comment);

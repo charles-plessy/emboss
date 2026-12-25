@@ -1084,7 +1084,7 @@ static AjBool taxinReadEbi(AjPTaxin taxin, AjPTax tax)
     ajStrTokenDel(&handle);
     ajStrDel(&tmpstr);
 
-    return ajTrue;
+    return ajFalse;             /* no parser yet, so nothing was read */
 }
 
 
@@ -1115,6 +1115,7 @@ static AjBool taxinReadNcbi(AjPTaxin taxin, AjPTax tax)
     AjPStr tmpstr = NULL;
 
     AjPTaxname name = NULL;
+    AjBool ok = ajFalse;
 
     ajDebug("taxinReadNcbi\n");
     ajTaxClear(tax);
@@ -1122,7 +1123,7 @@ static AjBool taxinReadNcbi(AjPTaxin taxin, AjPTax tax)
 
     /* ajFilebuffTrace(buff); */
 
-    while(ajBuffreadLinePos(buff, &taxinReadLine, &fpos))
+    while((ok = ajBuffreadLinePos(buff, &taxinReadLine, &fpos)))
     {
         ajStrTokenAssignC(&handle, taxinReadLine, "|");
 
@@ -1131,11 +1132,19 @@ static AjBool taxinReadNcbi(AjPTaxin taxin, AjPTax tax)
         {
             ajStrTokenNextParse(handle, &tax->Id);         
             ajStrTrimWhite(&tax->Id);
-            ajStrToUint(tax->Id, &tax->Taxid);
 
             ajStrTokenNextParse(handle, &tmpstr);         
             ajStrTrimWhite(&tmpstr);
-            ajStrToUint(tmpstr, &tax->Parent);
+
+            if(!ajStrToUint(tax->Id, &tax->Taxid) ||
+               !ajStrToUint(tmpstr, &tax->Parent))
+            {
+                /* the first line of an entry starts with two numbers */
+                ajStrTokenDel(&handle);
+                ajStrDel(&tmpstr);
+
+                return ajFalse;
+            }
 
             ajStrTokenNextParse(handle, &tax->Rank);         
             ajStrTrimWhite(&tax->Rank);
@@ -1221,6 +1230,12 @@ static AjBool taxinReadNcbi(AjPTaxin taxin, AjPTax tax)
 
     ajStrTokenDel(&handle);
     ajStrDel(&tmpstr);
+
+    if(!linecnt)                        /* end of file */
+        return ajFalse;
+
+    /* keep the line that ended this entry: it starts the next one */
+    ajFilebuffClear(buff, (ok ? 1 : 0));
 
     return ajTrue;
 }

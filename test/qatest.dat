@@ -11322,6 +11322,19 @@ FP /^%%Title: PLplot Graph\n/
 FP /^%%Pages: 1\n/
 //
 
+##
+## a file without data points
+##
+ID findkm-fail
+AP findkm
+CL ../../data/globins.fasta -noplot -auto
+ER 1
+FI stderr
+FP 1 /^Died: Fewer than two data points in file /
+FI globins.findkm
+FZ = 0
+//
+
 ID freak-ex
 AP freak
 CL tembl:x65923
@@ -14145,6 +14158,19 @@ FP 0 /Died: /
 FI 1hmp_a.psiphi 
 FZ = 3843
 FP /     56      56     0\.0 \-139\.15  162\.01\n/
+//
+
+##
+## a file that is not a clean coordinate file
+##
+ID psiphi-fail
+AP psiphi
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: No clean protein coordinates in file /
+FI globins.psiphi
+FZ = 0
 //
 
 ID rebaseextract-keep
@@ -20336,6 +20362,21 @@ FP /^>A01139_1_1-81 organism="Lactococcus lactis"/
 FP /^>A01139_2_82-279 organism="Hirudo medicinalis"/
 FP 2 /^>/
 //
+
+##
+## sequences without a feature table
+##
+ID splitsource-nofeat
+AP splitsource
+CL ../../data/globins.fasta -auto
+FI stderr
+FP 7 /^Warning: Sequence '\w+' has no feature table\n/
+FP 0 /Error: /
+FP 0 /Died: /
+FI hbb_human.fasta
+FZ = 0
+//
+
 ID splitter-ex
 UC Split a sequence into sub-sequences of 10,000 bases (the default size) with no overlap between the sub-sequences:
 AP splitter
@@ -20489,6 +20530,30 @@ FP 3 /name: /
 FP 1 /^parent: 9605\n/
 FP 1 /^scientific name: Homo sapiens\n/
 FC = 17
+//
+
+##
+## several entries in one file
+##
+ID taxget-file
+AP taxget
+CL ../../data/taxonomy/nodes.dmp -oformat ncbi -auto
+FI stderr
+FC = 0
+FI 1.ncbi
+FC = 41
+FP 1 /^9606\t\|\t9605\t\|\tspecies\t\|\tHS\t\|\t5\t\|\t1\t\|\t1\t\|\t1\t\|\t2\t\|\t1\t\|\t1\t\|\t0\t\|\n/
+//
+
+##
+## a file that has no taxonomy data
+##
+ID taxget-fail
+AP taxget
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: taxget terminated: Bad value for '-taxons'/
 //
 
 ID taxgetdown-ex
@@ -20749,6 +20814,29 @@ FC = 7
 FP /^HS\$ALBU_01 +tGGTTAGtaattactaa R00077 T01951; HNF-1C;Quality: 1; Species: human, Homo sapiens\./
 FP 5 /^HS\$ALBU/
 FP 2 /^MOUSE/
+FI tfplant
+FZ = 0
+FI tfother
+FZ = 0
+//
+
+##
+## the file ends within a sequence (dna.embl is not a TRANSFAC file)
+##
+ID tfextract-nosites
+AP tfextract
+PP EMBOSS_DATA=./
+PP export EMBOSS_DATA
+CL ../../data/dna.embl -auto
+FI stderr
+FP 1 /^Error: Unterminated sequence line for AC = /
+FP 0 /Died: /
+FI tffungi
+FZ = 0
+FI tfinsect
+FZ = 0
+FI tfvertebrate
+FZ = 0
 FI tfplant
 FZ = 0
 FI tfother
@@ -21231,6 +21319,17 @@ FP 0 /Died: /
 FI pa3363.url
 FC = 1
 FP 1 /^http:\/\/www\.pseudomonas\.com\/getAnnotation\.do\?locusID\=PA3363        Locus ID \(PseudoCAP\): PA3363\n/
+//
+
+##
+## a file name instead of a database entry
+##
+ID urlget-fail
+AP urlget
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: urlget terminated: Bad value for '-url'/
 //
 
 ID union-ex

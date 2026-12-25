@@ -199,6 +199,9 @@ int main( int argc , char **argv )
 
     /* reserve memory for and read in structure */
     /* JISON */    pdb = ajPdbReadNew(pdbfile,0);
+
+    if(!pdb)
+        ajDie("No clean protein coordinates in file '%F'", pdbfile);
     
     /* check and set number of chain to be analysed */
     highest = pdb->Nchn;

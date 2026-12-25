@@ -73,6 +73,13 @@ int main(int argc, char **argv)
 	ajSeqTrim(seq);
 
         old_feattable = ajSeqGetFeatCopy(seq);
+
+        if(!old_feattable)
+        {
+            ajWarn("Sequence '%S' has no feature table", ajSeqGetNameS(seq));
+            continue;
+        }
+
         iter = ajListIterNewread(old_feattable->Features);
 
         while(!ajListIterDone(iter))
