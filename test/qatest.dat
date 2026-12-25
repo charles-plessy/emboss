@@ -20400,6 +20400,29 @@ FP 1 /^scientific name: Homo sapiens\n/
 FC = 17
 //
 
+##
+## several entries in one file
+##
+ID taxget-file
+AP taxget
+CL ../../data/taxonomy/nodes.dmp -oformat ncbi -auto
+FI stderr
+FC = 0
+FI 1.ncbi
+FC = 41
+//
+
+##
+## a file that has no taxonomy data
+##
+ID taxget-fail
+AP taxget
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: taxget terminated: Bad value for '-taxons'/
+//
+
 ID taxgetdown-ex
 AP taxgetdown
 CL ttax:9605 -oformat excel
