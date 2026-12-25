@@ -1493,6 +1493,15 @@ void ajSeqAssignSeqLenC(AjPSeq seq, const char* txt, ajuint len)
 {
     ajStrAssignLenC(&seq->Seq, txt, len);
 
+    /* base qualities of the previous sequence no longer fit */
+
+    if(seq->Qualsize && seq->Qualsize != len)
+    {
+        AJFREE(seq->Accuracy);
+        seq->Qualsize = 0;
+    }
+
+
     seq->Begin  = 0;
     seq->End    = 0;
     seq->Offset = 0;

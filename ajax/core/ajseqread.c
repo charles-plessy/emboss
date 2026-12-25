@@ -1182,11 +1182,11 @@ static SeqOInFormat seqinFormatDef[] =
                                                            read bad files */
     {"fastq",
      "1930", "FASTQ short read format ignoring quality scores",
-     AJFALSE, AJTRUE,  AJTRUE,  AJFALSE,
+     AJFALSE, AJFALSE, AJTRUE,  AJFALSE,
      AJFALSE, AJFALSE, &seqReadFastq, AJFALSE, AJFALSE},
     {"fastq-sanger",
      "1932", "FASTQ short read format with phred quality",
-     AJFALSE, AJFALSE, AJTRUE,  AJFALSE,
+     AJFALSE, AJTRUE,  AJTRUE,  AJFALSE,
      AJFALSE, AJFALSE, &seqReadFastqSanger, AJFALSE, AJFALSE},
     {"fastq-illumina",
      "1931", "FASTQ Illumina 1.3 short read format",
@@ -10120,6 +10120,7 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
     int cigop;
     ajuint cigend;
     ajuint cigint;
+    ajuint auxlen;
     AjPStr cigarstr = NULL;
     AjPStr namestr = NULL;
     AjPStr seqstr = NULL;
@@ -10198,7 +10199,8 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
     b = bamdata->bam;
     ret = ajSeqBamRead(bamdata->gzfile, b);
     if(ret < -1)
-        ajErr("seqReadBam truncated file return %d\n", ret);
+        ajDie("BAM file '%F' is truncated or corrupt (read returned %d)",
+              infile, ret);
 
     if(ret == -1)
     {
@@ -10208,6 +10210,11 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
         free(bamdata->bam->data); free(bamdata->bam);
 
         AJFREE(seqin->SeqData);
+
+        /* continue with the next file of a wildcard file name */
+        if(ajFileReopenNext(infile))
+            return seqReadBam(thys, seqin);
+
         return ajFalse;
     }
 
@@ -10352,9 +10359,30 @@ static AjBool seqReadBam(AjPSeq thys, AjPSeqin seqin)
                            (ajuint) d[dpos]);
             dpos += 4;
         }
+        else if (dp == 'B')
+        {
+            /* array: value type, number of values, values */
+            dp = d[dpos++];
+            memcpy(&auxlen, &d[dpos], 4);
+
+            if(bigendian)
+                ajByteRevLen4u(&auxlen);
+
+            dpos += 4;
+            ajFmtPrintAppS(&tagstr,"%c,%u values", dp, auxlen);
+
+            if(dp == 'c' || dp == 'C')
+                dpos += auxlen;
+            else if(dp == 's' || dp == 'S')
+                dpos += 2 * auxlen;
+            else
+                dpos += 4 * auxlen;
+        }
         else {
-            ajWarn("Unknown BAM aux type char(%d) '%c'", (ajint) dp, dp);
+            /* size unknown: the remaining tags cannot be found */
+            ajDebug("Unknown BAM aux type char(%d) '%c'\n", (ajint) dp, dp);
             ajFmtPrintAppS(&tagstr,"???");
+            break;
         }
     }
 
@@ -10405,7 +10433,8 @@ static AjBool seqReadSam(AjPSeq thys, AjPSeqin seqin)
 
     ok = ajTextinStoreReadline(seqin->Input, &seqReadLine, &thys->TextPtr);
 
-    if(ajTextinGetCount(seqin->Input) == 1)
+    /* not only at the first record: files can be joined or follow in a list */
+    if(ajStrGetCharFirst(seqReadLine) == '@')
     {
         while(ok && ajStrGetCharFirst(seqReadLine) == '@')
         {
@@ -10604,6 +10633,10 @@ static AjBool seqReadSam(AjPSeq thys, AjPSeqin seqin)
 
     ajStrDelStatic(&seqToken);
     ajStrTokenReset(seqHandle);
+
+    /* the record is done: an empty buffer lets a wildcard file name */
+    /* continue with its next file */
+    ajFilebuffClear(buff, 0);
 
     return ajTrue;
 }
@@ -10895,6 +10928,8 @@ static AjBool seqReadStrider(AjPSeq thys, AjPSeqin seqin)
     AjBool ok = ajTrue;
 
     buff = seqin->Input->Filebuff;
+
+    ajStrDelStatic(&seqToken);     /* may be left by another format */
 
     do
     {
