@@ -209,6 +209,8 @@ embossdata \
 embossupdate \
 embossversion \
 emma \
+emmafft \
+emmuscle \
 emowse \
 entret \
 epestfind \
@@ -487,6 +489,8 @@ einverted_SOURCES = einverted.c
 embossdata_SOURCES = embossdata.c
 embossversion_SOURCES = embossversion.c
 emma_SOURCES = emma.c
+emmafft_SOURCES = emmafft.c
+emmuscle_SOURCES = emmuscle.c
 emowse_SOURCES = emowse.c
 entret_SOURCES = entret.c
 epestfind_SOURCES = epestfind.c

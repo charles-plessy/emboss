@@ -96,6 +96,17 @@ clustalw release 1.8.0 or later, or 2 or later, should be installed in
 the path with the name clustalw. EMBOSS application emma is a wrapper
 to launch clustalw.
 
+mafft version 7 should be installed in the path with the name mafft.
+EMBOSS application emmafft is a wrapper to launch mafft.
+
+muscle version 3 or version 5 should be installed in the path with the
+name muscle. EMBOSS application emmuscle is a wrapper to launch muscle
+and finds out which version it is.
+
+A program with another name or outside the path is given in a variable
+named after the expected name: EMBOSS_CLUSTALW, EMBOSS_MAFFT,
+EMBOSS_MUSCLE.
+
 primer3 from the Whitehead institute must be installed in one or two versions.
 
 EMBOSS application eprimer3 launches primer3_core and expects this to
