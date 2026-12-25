@@ -1041,7 +1041,7 @@ if (!$numtests) {
 }
 
 @testfiles = ("$qatestfilemain");
-if($doembassy) {
+if($doembassy && -d "$basedir/embassy") {
     opendir (EMBASSY, "$basedir/embassy") ||
 	die "Failed to find embassy directory";
     while ($edir = readdir(EMBASSY)) {
