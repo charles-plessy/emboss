@@ -29,6 +29,15 @@
 /* ============================= include files ============================= */
 /* ========================================================================= */
 
+/* fopencookie and off64_t, used to read gzip-compressed files, are GNU
+** extensions that must be requested before the first system header */
+
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif /* !_GNU_SOURCE */
+#ifndef _LARGEFILE64_SOURCE
+#define _LARGEFILE64_SOURCE
+#endif /* !_LARGEFILE64_SOURCE */
 
 #include "ajlib.h"
 
@@ -69,6 +78,8 @@
 #include <unistd.h>
 #endif /* !WIN32 */
 
+#include "zlib.h"
+
 
 
 
@@ -88,6 +99,19 @@
 #ifdef __CYGWIN__
 #define fopen(a,b) ajSysFuncFopen(a,b)
 #endif /* __CYGWIN__ */
+
+/*
+** Gzip-compressed input files are read through a FILE stream whose read,
+** seek and close operations call zlib. This needs fopencookie (GNU, musl)
+** or funopen (BSD, macOS). Elsewhere compressed files are not detected.
+*/
+
+#if defined(__linux__) || defined(__GLIBC__)
+#define FILE_GZ_FOPENCOOKIE 1
+#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
+    defined(__OpenBSD__) || defined(__DragonFly__)
+#define FILE_GZ_FUNOPEN 1
+#endif
 
 
 
@@ -155,6 +179,7 @@ static AjPRegexp fileFilenameExp = NULL;
 static void   fileBuffLineDel(AjPFilebuff thys);
 static AjBool fileBuffLineNext(AjPFilebuff thys);
 static void   fileClose(AjPFile thys);
+static FILE*  fileGzOpen(FILE* fp, const char* name);
 static void   fileListRecurs(const AjPStr file, AjPList list, ajint *recurs);
 static DIR*   fileOpenDir(AjPStr *dir);
 static void   filebuffFreeClear(AjPFilebuff buff);
@@ -1228,7 +1253,8 @@ AjPFile ajFileNewInNameS(const AjPStr name)
         thys->fp = fopen("NUL", "rb");
     else
 #endif /* WIN32 */
-        thys->fp = fopen(ajStrGetPtr(thys->Name), "rb");
+        thys->fp = fileGzOpen(fopen(ajStrGetPtr(thys->Name), "rb"),
+                              ajStrGetPtr(thys->Name));
 
     if(!thys->fp)
     {
@@ -1411,7 +1437,8 @@ AjPFile ajFileNewListinList(AjPList list)
         thys->fp = fopen("NUL", "rb");
     else
 #endif /* WIN32 */
-        thys->fp = fopen(ajStrGetPtr(thys->Name), "rb");
+        thys->fp = fileGzOpen(fopen(ajStrGetPtr(thys->Name), "rb"),
+                              ajStrGetPtr(thys->Name));
 
 
     if(!thys->fp)
@@ -2038,6 +2065,260 @@ void ajFileClose(AjPFile* Pfile)
 
 
 
+#ifdef FILE_GZ_FOPENCOOKIE
+/* @funcstatic fileGzRead *****************************************************
+**
+** Read function for a gzip-compressed input stream (fopencookie)
+**
+** @param [u] cookie [void*] zlib file
+** @param [w] buf [char*] Buffer for uncompressed data
+** @param [r] size [size_t] Buffer size
+** @return [ssize_t] Number of bytes read, zero at end of file, -1 on error
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static ssize_t fileGzRead(void* cookie, char* buf, size_t size)
+{
+    int ret;
+    int err = Z_OK;
+
+    if(size > (size_t) INT_MAX)
+        size = INT_MAX;
+
+    ret = gzread((gzFile) cookie, buf, (unsigned int) size);
+
+    if(ret <= 0)
+        gzerror((gzFile) cookie, &err);
+
+    if(ret < 0 || err == Z_BUF_ERROR)   /* corrupt or truncated file */
+    {
+        errno = EIO;
+
+        return -1;
+    }
+
+    return ret;
+}
+
+
+
+
+/* @funcstatic fileGzSeek *****************************************************
+**
+** Seek function for a gzip-compressed input stream (fopencookie)
+**
+** Positions are offsets in the uncompressed data. zlib has no seek from the
+** end of file, so the data is first read to the end.
+**
+** @param [u] cookie [void*] zlib file
+** @param [u] offset [off64_t*] Offset requested, and position reached
+** @param [r] whence [int] SEEK_SET, SEEK_CUR or SEEK_END
+** @return [int] Zero on success, -1 on error
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static int fileGzSeek(void* cookie, off64_t* offset, int whence)
+{
+    char buf[BUFSIZ];
+    z_off_t pos;
+
+    if(whence == SEEK_END)
+    {
+        while(gzread((gzFile) cookie, buf, sizeof(buf)) > 0);
+
+        whence = SEEK_CUR;
+    }
+
+    pos = gzseek((gzFile) cookie, (z_off_t) *offset, whence);
+
+    if(pos < 0)
+        return -1;
+
+    *offset = pos;
+
+    return 0;
+}
+#endif /* FILE_GZ_FOPENCOOKIE */
+
+
+
+
+#ifdef FILE_GZ_FUNOPEN
+/* @funcstatic fileGzReadBsd **************************************************
+**
+** Read function for a gzip-compressed input stream (funopen)
+**
+** @param [u] cookie [void*] zlib file
+** @param [w] buf [char*] Buffer for uncompressed data
+** @param [r] size [int] Buffer size
+** @return [int] Number of bytes read, zero at end of file, -1 on error
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static int fileGzReadBsd(void* cookie, char* buf, int size)
+{
+    int ret;
+    int err = Z_OK;
+
+    ret = gzread((gzFile) cookie, buf, (unsigned int) size);
+
+    if(ret <= 0)
+        gzerror((gzFile) cookie, &err);
+
+    if(ret < 0 || err == Z_BUF_ERROR)   /* corrupt or truncated file */
+    {
+        errno = EIO;
+
+        return -1;
+    }
+
+    return ret;
+}
+
+
+
+
+/* @funcstatic fileGzSeekBsd **************************************************
+**
+** Seek function for a gzip-compressed input stream (funopen)
+**
+** Positions are offsets in the uncompressed data. zlib has no seek from the
+** end of file, so the data is first read to the end.
+**
+** @param [u] cookie [void*] zlib file
+** @param [r] offset [off_t] Offset requested
+** @param [r] whence [int] SEEK_SET, SEEK_CUR or SEEK_END
+** @return [off_t] Position reached, -1 on error
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static off_t fileGzSeekBsd(void* cookie, off_t offset, int whence)
+{
+    char buf[BUFSIZ];
+
+    if(whence == SEEK_END)
+    {
+        while(gzread((gzFile) cookie, buf, sizeof(buf)) > 0);
+
+        whence = SEEK_CUR;
+    }
+
+    return (off_t) gzseek((gzFile) cookie, (z_off_t) offset, whence);
+}
+#endif /* FILE_GZ_FUNOPEN */
+
+
+
+
+#if defined(FILE_GZ_FOPENCOOKIE) || defined(FILE_GZ_FUNOPEN)
+/* @funcstatic fileGzClose ****************************************************
+**
+** Close function for a gzip-compressed input stream
+**
+** @param [u] cookie [void*] zlib file
+** @return [int] Zero on success
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static int fileGzClose(void* cookie)
+{
+    return (gzclose((gzFile) cookie) == Z_OK) ? 0 : EOF;
+}
+#endif /* FILE_GZ_FOPENCOOKIE || FILE_GZ_FUNOPEN */
+
+
+
+
+/* @funcstatic fileGzOpen *****************************************************
+**
+** Tests whether a newly opened input file is gzip-compressed. If it is, the
+** stream is closed and replaced by one that returns the uncompressed data.
+** Reading, seeking and closing then work as for an uncompressed file, with
+** file positions counted in the uncompressed data.
+**
+** Only regular files are tested. BAM and BCF files are gzip-compressed in
+** blocks which their own parsers read, and are left as they are.
+**
+** @param [u] fp [FILE*] Open input file, or NULL
+** @param [r] name [const char*] File name
+** @return [FILE*] The input file, or its replacement
+**
+** @release 6.7.0
+** @@
+******************************************************************************/
+
+static FILE* fileGzOpen(FILE* fp, const char* name)
+{
+#if defined(FILE_GZ_FOPENCOOKIE) || defined(FILE_GZ_FUNOPEN)
+    struct stat buf;
+    unsigned char magic[4];
+    size_t len;
+    gzFile gz;
+    FILE* ret = NULL;
+#ifdef FILE_GZ_FOPENCOOKIE
+    cookie_io_functions_t gzfuncs = {fileGzRead, NULL,
+                                     fileGzSeek, fileGzClose};
+#endif /* FILE_GZ_FOPENCOOKIE */
+
+    if(!fp)
+        return NULL;
+
+    if(fstat(fileno(fp), &buf) || !S_ISREG(buf.st_mode))
+        return fp;
+
+    len = fread(magic, 1, 2, fp);
+    rewind(fp);
+
+    if(len != 2 || magic[0] != 0x1f || magic[1] != 0x8b)
+        return fp;
+
+    gz = gzopen(name, "rb");
+
+    if(!gz)
+        return fp;
+
+    if(gzread(gz, magic, 4) != 4 ||
+       (memcmp(magic, "BAM\1", 4) &&
+        memcmp(magic, "BCF\2", 4) && memcmp(magic, "BCF\4", 4)))
+    {
+        gzrewind(gz);
+#ifdef FILE_GZ_FOPENCOOKIE
+        ret = fopencookie(gz, "r", gzfuncs);
+#else /* FILE_GZ_FUNOPEN */
+        ret = funopen(gz, fileGzReadBsd, NULL, fileGzSeekBsd, fileGzClose);
+#endif /* FILE_GZ_FOPENCOOKIE */
+    }
+
+    if(!ret)
+    {
+        gzclose(gz);
+
+        return fp;
+    }
+
+    fclose(fp);
+
+    return ret;
+#else /* !FILE_GZ_FOPENCOOKIE && !FILE_GZ_FUNOPEN */
+    (void) name;
+
+    return fp;
+#endif /* FILE_GZ_FOPENCOOKIE || FILE_GZ_FUNOPEN */
+}
+
+
+
+
 /* @funcstatic fileClose ******************************************************
 **
 ** Closes a file object. Used as part of the public destructor and
@@ -2175,11 +2456,23 @@ static void fileClose(AjPFile thys)
 
 AjBool ajFileReopenName(AjPFile file, const AjPStr name)
 {
+    FILE* fp;
+
     ajStrAssignS(&file->Name, name);
     filePrintname(file->Name, &file->Printname);
 
-    if(!freopen(MAJSTRGETPTR(file->Name), "rb", file->fp))
+    /* freopen cannot be used: either file may be gzip-compressed */
+
+    fp = fileGzOpen(fopen(MAJSTRGETPTR(file->Name), "rb"),
+                    MAJSTRGETPTR(file->Name));
+
+    if(!fp)
         return ajFalse;
+
+    if(file->fp != stdin)
+        fclose(file->fp);
+
+    file->fp = fp;
 
     return ajTrue;
 }
@@ -2662,6 +2955,9 @@ AjBool ajFileIsFile(const AjPFile file)
 #else /* !AJ_IRIXLF */
     struct stat buf;
 #endif /* AJ_IRIXLF */
+
+    if(fileno(file->fp) < 0)       /* gzip-compressed file, see fileGzOpen */
+        return ajTrue;
 
     if(
 #if defined(AJ_IRIXLF)
