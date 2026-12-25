@@ -107,6 +107,7 @@ int main(int argc, char **argv)
     ajSeqallDel(&seqall);
     ajSeqDel(&seq);
     ajReportClose(report);
+    ajSeqoutClose(seqout);
     ajSeqoutDel(&seqout);
     ajReportDel(&report);
 
@@ -391,7 +392,6 @@ static void sirna_report(AjPReport report, const AjPSeq seq, AjBool poliii,
     sirna_output(scorelist, TabRpt, seq, context, seqout);
     ajReportWrite(report, TabRpt, seq);
 
-    ajSeqoutClose(seqout);
     ajListFreeData(&scorelist);
     ajFeattableDel(&TabRpt);
     ajStrDel(&newstr);
