@@ -11258,6 +11258,19 @@ FP /^%%Title: PLplot Graph\n/
 FP /^%%Pages: 1\n/
 //
 
+##
+## a file without data points
+##
+ID findkm-fail
+AP findkm
+CL ../../data/globins.fasta -noplot -auto
+ER 1
+FI stderr
+FP 1 /^Died: Fewer than two data points in file /
+FI globins.findkm
+FZ = 0
+//
+
 ID freak-ex
 AP freak
 CL tembl:x65923

@@ -130,6 +130,9 @@ int main(int argc, char **argv)
         }
     }
 
+    if(N < 2)
+        ajDie("Fewer than two data points in file '%F'", infile);
+
 
     /* find the max and min values for the graph parameters*/
     xmin = (float)0.5*findkm_findmin(xdata, N);
