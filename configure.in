@@ -758,6 +758,40 @@ AC_SUBST([POSIX_MALLOC_THRESHOLD])
 
 
 
+# Editing of replies to prompts: --with-readline[=LIB], sets HAVE_READLINE
+# LIB is readline (GNU readline, GPL) or edit (libedit, BSD licence).
+# Not used unless requested.
+
+AC_ARG_WITH([readline],
+[AS_HELP_STRING([--with-readline@<:@=LIB@:>@],
+[edit replies to prompts with GNU readline (LIB=readline) or
+libedit (LIB=edit) (default: no)])])
+
+AS_IF([test "x${with_readline}" != "x" && test "x${with_readline}" != "xno"],
+[
+  AS_IF([test "x${with_readline}" = "xyes"], [with_readline="readline edit"])
+
+  AC_SEARCH_LIBS([readline], [${with_readline}], [],
+  [AC_MSG_ERROR([readline was requested but not found in: ${with_readline}])])
+
+  have_readline_h="no"
+  AS_CASE([${ac_cv_search_readline}],
+  [*edit*],
+  [AC_CHECK_HEADERS([editline/readline.h readline/readline.h],
+                    [have_readline_h="yes"; break])],
+  [AC_CHECK_HEADERS([readline/readline.h editline/readline.h],
+                    [have_readline_h="yes"; break])])
+
+  AS_IF([test "x${have_readline_h}" != "xyes"],
+  [AC_MSG_ERROR([readline was requested but its header file was not found])])
+
+  AC_DEFINE([HAVE_READLINE], [1],
+  [Define to 1 to edit replies to prompts with readline or libedit])
+])
+
+
+
+
 # Enable debugging: --enable-debug, sets CFLAGS
 
 AC_ARG_ENABLE([debug],
