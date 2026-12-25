@@ -743,6 +743,41 @@ AX_LIB_POSTGRESQL
 
 
 
+# htslib for CRAM sequence input: --with-htslib[=DIR], sets HAVE_HTSLIB
+# Used if found, unless --without-htslib is given.
+
+AC_ARG_WITH([htslib],
+[AS_HELP_STRING([--with-htslib@<:@=DIR@:>@],
+[read CRAM files with htslib (default: use it if found)])])
+
+AS_IF([test "x${with_htslib}" != "xno"],
+[
+  AS_CASE([${with_htslib}],
+  [""|yes], [],
+  [
+    CPPFLAGS="${CPPFLAGS} -I${with_htslib}/include"
+    LDFLAGS="${LDFLAGS} -L${with_htslib}/lib"
+  ])
+
+  have_htslib="no"
+  AC_CHECK_HEADER([htslib/sam.h],
+  [AC_CHECK_LIB([hts], [sam_hdr_destroy], [have_htslib="yes"])])
+
+  AS_IF([test "x${have_htslib}" = "xyes"],
+  [
+    LIBS="-lhts ${LIBS}"
+    AC_DEFINE([HAVE_HTSLIB], [1],
+    [Define to 1 if htslib is available for CRAM input])
+  ],
+  [
+    AS_IF([test "x${with_htslib}" != "x"],
+    [AC_MSG_ERROR([htslib was requested but htslib/sam.h or libhts was not found])])
+  ])
+])
+
+
+
+
 dnl "Export" these variables for PCRE
 
 AC_SUBST([HAVE_MEMMOVE])
