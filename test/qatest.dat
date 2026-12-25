@@ -14096,6 +14096,19 @@ FZ = 3843
 FP /     56      56     0\.0 \-139\.15  162\.01\n/
 //
 
+##
+## a file that is not a clean coordinate file
+##
+ID psiphi-fail
+AP psiphi
+CL ../../data/globins.fasta -auto
+ER 1
+FI stderr
+FP 1 /^Died: No clean protein coordinates in file /
+FI globins.psiphi
+FZ = 0
+//
+
 ID rebaseextract-keep
 AP rebaseextract
 DL keep
